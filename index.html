@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador QR Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Librería avanzada para QR con estilos y logos -->
+    <script src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-4xl w-full bg-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row border border-slate-700">
+        
+        <!-- Panel de Control (Izquierda) -->
+        <div class="p-8 md:w-1/2 flex flex-col gap-6 border-b md:border-b-0 md:border-r border-slate-700">
+            <div>
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">QR Studio Pro</h1>
+                <p class="text-slate-400 text-sm mt-1">Personaliza tu código sin límites.</p>
+            </div>
+
+            <!-- URL -->
+            <div>
+                <label class="block text-sm font-medium text-slate-300 mb-2">Destino (URL)</label>
+                <input type="text" id="urlInput" value="https://mi-sitio-web.com" 
+                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+                    placeholder="https://..." oninput="updateQR()">
+            </div>
+
+            <!-- Colores -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Color Puntos</label>
+                    <div class="flex items-center gap-2 bg-slate-700 p-2 rounded-lg border border-slate-600">
+                        <input type="color" id="dotsColor" value="#3b82f6" class="bg-transparent border-0 w-8 h-8 cursor-pointer" onchange="updateQR()">
+                        <span class="text-xs text-slate-400">Seleccionar</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Fondo</label>
+                    <div class="flex items-center gap-2 bg-slate-700 p-2 rounded-lg border border-slate-600">
+                        <input type="color" id="bgColor" value="#ffffff" class="bg-transparent border-0 w-8 h-8 cursor-pointer" onchange="updateQR()">
+                        <span class="text-xs text-slate-400">Seleccionar</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estilo y Logo -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Forma</label>
+                    <select id="dotsType" onchange="updateQR()" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none">
+                        <option value="square">Cuadrado</option>
+                        <option value="dots">Puntos</option>
+                        <option value="rounded">Redondeado</option>
+                        <option value="extra-rounded">Extra Redondo</option>
+                        <option value="classy">Elegante</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Logo (Opcional)</label>
+                    <label class="flex items-center justify-center w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg cursor-pointer hover:bg-slate-600 transition">
+                        <span class="text-xs text-slate-300 truncate" id="fileName">Subir imagen...</span>
+                        <input type="file" id="logoInput" class="hidden" accept="image/*" onchange="handleLogoUpload(event)">
+                    </label>
+                </div>
+            </div>
+
+            <button onclick="downloadQR()" class="mt-auto w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform active:scale-95 transition-all">
+                Descargar QR (Alta Calidad)
+            </button>
+        </div>
+
+        <!-- Vista Previa (Derecha) -->
+        <div class="p-8 md:w-1/2 flex items-center justify-center bg-slate-800 relative">
+            <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wNSkiLz48L3N2Zz4=')] opacity-50"></div>
+            
+            <div class="relative z-10 flex flex-col items-center">
+                <div id="canvas" class="bg-white p-4 rounded-xl shadow-2xl transition-all duration-300 hover:scale-105"></div>
+                <p class="mt-6 text-slate-500 text-sm font-mono">Vista Previa en vivo</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let qrCode;
+        let logoUrl = "";
+
+        // Inicializar el generador al cargar
+        window.onload = () => {
+            qrCode = new QRCodeStyling({
+                width: 300,
+                height: 300,
+                type: "svg",
+                data: document.getElementById("urlInput").value,
+                image: "",
+                dotsOptions: {
+                    color: document.getElementById("dotsColor").value,
+                    type: "square"
+                },
+                backgroundOptions: {
+                    color: document.getElementById("bgColor").value,
+                },
+                imageOptions: {
+                    crossOrigin: "anonymous",
+                    margin: 10
+                }
+            });
+            qrCode.append(document.getElementById("canvas"));
+        };
+
+        function updateQR() {
+            const url = document.getElementById("urlInput").value;
+            const dotsColor = document.getElementById("dotsColor").value;
+            const bgColor = document.getElementById("bgColor").value;
+            const dotsType = document.getElementById("dotsType").value;
+
+            qrCode.update({
+                data: url,
+                dotsOptions: {
+                    color: dotsColor,
+                    type: dotsType
+                },
+                backgroundOptions: {
+                    color: bgColor,
+                },
+                image: logoUrl
+            });
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('fileName').innerText = file.name;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    logoUrl = e.target.result;
+                    updateQR();
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function downloadQR() {
+            qrCode.download({ name: "mi-qr-pro", extension: "png" });
+        }
+    </script>
+</body>
+</html>
